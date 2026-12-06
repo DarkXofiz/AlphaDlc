@@ -1,9 +1,13 @@
 package miranware.module.list.combat;
 
 import com.google.common.eventbus.Subscribe;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.entity.projectile.FireworkRocketEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.util.Hand;
 import miranware.event.list.EventAttack;
 import miranware.event.list.EventTick;
 import miranware.module.Module;
@@ -29,9 +33,16 @@ public class TargetSwap extends Module {
    private final SliderSetting returnDelay = new SliderSetting(
       "Return Delay", ValueUnit.countable("tick", "ticks", "ticks"), 5.0, 0.0, 20.0, 1.0
    ).setVisible(() -> this.returnToFirework.getValue());
+   private final BooleanSetting autoFirework = new BooleanSetting("Auto Firework", true);
+   private final SliderSetting fireworkDelay = new SliderSetting(
+      "Firework Delay", ValueUnit.countable("tick", "ticks", "ticks"), 15.0, 5.0, 60.0, 1.0
+   ).setVisible(() -> this.autoFirework.getValue());
+   private final BooleanSetting waitRocketEnd = new BooleanSetting("Wait For Rocket End", true)
+      .setVisible(() -> this.autoFirework.getValue());
    private LivingEntity lastTarget;
    private boolean hitDone;
    private int holdTicks;
+   private int useCooldown;
 
    @Override
    public void onEnable() {
@@ -47,6 +58,10 @@ public class TargetSwap extends Module {
 
    @Subscribe
    private void onTick(EventTick ignored) {
+      if (this.useCooldown > 0) {
+         this.useCooldown--;
+      }
+
       KillAura aura = this.getActiveAura();
       if (aura == null) {
          this.reset();
@@ -74,7 +89,9 @@ public class TargetSwap extends Module {
          return;
       }
 
-      this.selectFireworkSlot();
+      if (this.selectFireworkSlot() && this.autoFirework.getValue()) {
+         this.useFirework();
+      }
    }
 
    @Subscribe
@@ -112,11 +129,56 @@ public class TargetSwap extends Module {
       return aura != null && aura.isEnabled() ? aura : null;
    }
 
-   private void selectFireworkSlot() {
+   private boolean selectFireworkSlot() {
       int slot = InventoryUtil.searchItemHotbar(Items.FIREWORK_ROCKET);
       if (slot != -1) {
          this.selectSlot(slot);
+         return true;
       }
+
+      return this.mc.player != null && this.mc.player.getOffHandStack().getItem() == Items.FIREWORK_ROCKET;
+   }
+
+   private void useFirework() {
+      if (this.mc.player == null || this.mc.interactionManager == null || this.useCooldown > 0) {
+         return;
+      }
+
+      if (this.mc.player.getItemCooldownManager().isCoolingDown(new ItemStack(Items.FIREWORK_ROCKET))) {
+         return;
+      }
+
+      if (this.waitRocketEnd.getValue() && this.hasActiveRocket()) {
+         return;
+      }
+
+      Hand hand;
+      if (this.mc.player.getMainHandStack().getItem() == Items.FIREWORK_ROCKET) {
+         hand = Hand.MAIN_HAND;
+      } else if (this.mc.player.getOffHandStack().getItem() == Items.FIREWORK_ROCKET) {
+         hand = Hand.OFF_HAND;
+      } else {
+         return;
+      }
+
+      this.mc.interactionManager.interactItem(this.mc.player, hand);
+      this.useCooldown = this.fireworkDelay.getIntValue();
+   }
+
+   private boolean hasActiveRocket() {
+      if (this.mc.world == null || this.mc.player == null) {
+         return false;
+      }
+
+      for (Entity entity : this.mc.world.getEntities()) {
+         if (entity instanceof FireworkRocketEntity rocket
+            && rocket.getOwner() == this.mc.player
+            && rocket.squaredDistanceTo(this.mc.player) < 16.0) {
+            return true;
+         }
+      }
+
+      return false;
    }
 
    private void selectSlot(int slot) {
@@ -132,5 +194,6 @@ public class TargetSwap extends Module {
       this.lastTarget = null;
       this.hitDone = false;
       this.holdTicks = 0;
+      this.useCooldown = 0;
    }
 }

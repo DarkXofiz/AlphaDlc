@@ -3,7 +3,10 @@ package miranware.module.list.movement;
 import com.google.common.eventbus.Subscribe;
 import java.util.Locale;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
 import miranware.event.list.EventHUD;
+import miranware.event.list.EventPacket;
+import miranware.event.list.EventTick;
 import miranware.event.list.FireworkEvent;
 import miranware.module.Module;
 import miranware.module.ModuleCategory;
@@ -90,7 +93,7 @@ public final class ElytraBooster extends Module {
       this.pitch05, this.pitch510, this.pitch1015, this.pitch1520, this.pitch2025, this.pitch2530, this.pitch3035, this.pitch3540, this.pitch4045
    };
 
-   private final BooleanSetting antiCheat = new BooleanSetting("Anti Cheat", false);
+   private final BooleanSetting antiCheat = new BooleanSetting("Anti Cheat", true);
    private final ModeSetting antiCheatMode = new ModeSetting(
          "Anti Cheat Mode",
          "Cap + Ramp",
@@ -107,8 +110,14 @@ public final class ElytraBooster extends Module {
       .setVisible(() -> this.antiCheat.getValue() && this.acCustomRamp());
    private final SliderSetting antiCheatReset = new SliderSetting("Ramp Reset (ticks)", 60.0, 10.0, 200.0, 5.0)
       .setVisible(() -> this.antiCheat.getValue() && this.acCustomRamp());
+   private final BooleanSetting antiCheatAuto = new BooleanSetting("Auto Back Off", true)
+      .setVisible(this.antiCheat::getValue);
+   private final SliderSetting antiCheatBackoff = new SliderSetting("Back Off Ticks", 30.0, 10.0, 100.0, 5.0)
+      .setVisible(() -> this.antiCheat.getValue() && this.antiCheatAuto.getValue());
    private float lastBoost = 1.5F;
    private long lastBoostTick = Long.MIN_VALUE;
+   private volatile int backoffTicks;
+   private volatile float penalty;
 
    @Override
    public void onDisable() {
@@ -119,6 +128,35 @@ public final class ElytraBooster extends Module {
    private void resetAntiCheat() {
       this.lastBoost = 1.5F;
       this.lastBoostTick = Long.MIN_VALUE;
+      this.backoffTicks = 0;
+      this.penalty = 0.0F;
+   }
+
+   // Auto Back Off | a server setback while gliding means the boost was too strong for it: fall back to the vanilla 1.5 rocket for
+   // "Back Off Ticks", then lower the cap a bit (penalty), which slowly recovers while no setbacks happen.
+   @Subscribe
+   private void onPacket(EventPacket event) {
+      if (event.getPacket() instanceof PlayerPositionLookS2CPacket
+         && this.antiCheat.getValue()
+         && this.antiCheatAuto.getValue()
+         && this.mc.player != null
+         && this.mc.player.isGliding()) {
+         this.backoffTicks = this.antiCheatBackoff.getIntValue();
+         this.penalty = Math.min(0.6F, this.penalty + 0.1F);
+         this.lastBoost = 1.5F;
+         this.lastBoostTick = Long.MIN_VALUE;
+      }
+   }
+
+   @Subscribe
+   private void onAntiCheatTick(EventTick event) {
+      if (this.backoffTicks > 0) {
+         this.backoffTicks--;
+      }
+
+      if (this.penalty > 0.0F) {
+         this.penalty = Math.max(0.0F, this.penalty - 0.005F);
+      }
    }
 
    private boolean acCustomCap() {
@@ -168,11 +206,15 @@ public final class ElytraBooster extends Module {
    // Direction is never touched, only the magnitude. These are heuristics, lower Max Speed / Ramp Step if a server still flags.
    private float applyAntiCheat(float desired) {
       if (this.antiCheat.getValue() && this.mc.player != null && this.mc.world != null) {
+         if (this.backoffTicks > 0) {
+            return 1.5F;
+         }
+
          float result = Math.max(1.5F, desired);
          long now = this.mc.world.getTime();
          if (this.acUsesCap()) {
             double speed = this.mc.player.getVelocity().length();
-            float limit = (float)(2.0 * ((double)this.acCap() - 0.12 - 0.5 * speed) - 0.2);
+            float limit = (float)(2.0 * ((double)(this.acCap() - this.penalty) - 0.12 - 0.5 * speed) - 0.2);
             result = Math.max(1.5F, Math.min(result, limit));
          }
 
