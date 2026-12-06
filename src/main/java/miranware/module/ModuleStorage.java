@@ -26,6 +26,7 @@ import miranware.module.list.combat.MaceTarget;
 import miranware.module.list.combat.NoEntityTrace;
 import miranware.module.list.combat.NoFriendDamage;
 import miranware.module.list.combat.TargetPearl;
+import miranware.module.list.combat.TargetSwap;
 import miranware.module.list.combat.TriggerBot;
 import miranware.module.list.combat.Velocity;
 import miranware.module.list.misc.AutoDuel;
@@ -205,7 +206,8 @@ public class ModuleStorage implements IMinecraft {
                new NoEntityTrace(),
                new LockSlot(),
                new ElytraTarget(),
-               new HitBubbles()
+               new HitBubbles(),
+               new TargetSwap()
             )
          );
       MiranWare.getInstance().getEventBus().register(this);
