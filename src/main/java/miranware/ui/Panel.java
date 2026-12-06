@@ -71,26 +71,25 @@ public class Panel implements IMinecraft {
       float alpha = Math.min(255.0F * alphaRatio, 255.0F);
       float cornerRadius = 8.0F;
       float headerHeight = HEADER_HEIGHT;
-      int panelColor = ColorProvider.setAlpha(ColorProvider.getColorClickGui(), (int)(130.0F * alphaRatio));
-      DrawUtil.drawRoundBlur(
-         this.x, this.y, this.width, this.height, cornerRadius, ColorProvider.rgba(200, 200, 200, (float)((int)(255.0F * alphaRatio))), 14.0F
-      );
+      int accent = ColorProvider.getColorVisualModules();
+      float r = 7.0F;
       DrawUtil.drawRound(
-         this.x - 1.0F,
-         this.y - 1.0F,
-         this.width + 2.0F,
-         this.height + 2.0F,
-         cornerRadius + 0.5F,
-         ColorProvider.rgba(48, 66, 122, (float)((int)(70.0F * alphaRatio)))
+         this.x - 1.5F, this.y - 1.5F, this.width + 3.0F, this.height + 3.0F, r + 1.5F, ColorProvider.setAlpha(accent, (int)(34.0F * alphaRatio))
       );
-      DrawUtil.drawRound(this.x, this.y, this.width, this.height, cornerRadius, panelColor);
+      DrawUtil.drawRoundBlur(
+         this.x, this.y, this.width, this.height, r, ColorProvider.rgba(200, 200, 200, (float)((int)(255.0F * alphaRatio))), 16.0F
+      );
+      DrawUtil.drawRound(this.x, this.y, this.width, this.height, r, ColorProvider.setAlpha(ColorProvider.getColorClickGui(), (int)(215.0F * alphaRatio)));
       DrawUtil.drawRound(
          this.x,
          this.y,
          this.width,
          headerHeight,
-         new Vector4f(cornerRadius, 0.0F, 0.0F, cornerRadius),
-         ColorProvider.setAlpha(ColorProvider.getColorHeaderBg(), (int)(45.0F * alphaRatio))
+         new Vector4f(r, 0.0F, 0.0F, r),
+         ColorProvider.setAlpha(ColorProvider.getColorHeaderBg(), (int)(70.0F * alphaRatio))
+      );
+      DrawUtil.drawRound(
+         this.x + 10.0F, this.y + headerHeight - 1.5F, this.width - 20.0F, 1.2F, 0.6F, ColorProvider.setAlpha(accent, (int)(210.0F * alphaRatio))
       );
       float iconSize = 8.5F;
       if (this.cachedTitleWidth < 0.0F) {

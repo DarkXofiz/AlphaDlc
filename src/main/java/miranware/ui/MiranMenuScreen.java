@@ -105,15 +105,19 @@ public class MiranMenuScreen extends Screen {
         return (int) (centerY + (topY - centerY) * slide);
     }
 
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // background, scaled to cover the whole screen
-        float scale = Math.max(this.width / (float) BG_W, this.height / (float) BG_H);
+    /** Full screen cover-scaled background. Shared with ClickGuiFrame so it can repaint the menu bg each frame. */
+    static void drawBackground(DrawContext context, int width, int height) {
+        float scale = Math.max(width / (float) BG_W, height / (float) BG_H);
         int drawW = (int) Math.ceil(BG_W * scale);
         int drawH = (int) Math.ceil(BG_H * scale);
-        int bgX = (this.width - drawW) / 2;
-        int bgY = (this.height - drawH) / 2;
+        int bgX = (width - drawW) / 2;
+        int bgY = (height - drawH) / 2;
         context.drawTexture(RenderLayer::getGuiTextured, BACKGROUND, bgX, bgY, 0.0F, 0.0F, drawW, drawH, BG_W, BG_H, BG_W, BG_H);
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        drawBackground(context, this.width, this.height);
 
         float intro = introProgress();
         float slide = slideProgress();

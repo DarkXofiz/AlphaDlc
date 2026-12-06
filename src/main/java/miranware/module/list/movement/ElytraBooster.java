@@ -33,9 +33,12 @@ public final class ElytraBooster extends Module {
          "Bravo",
          "Bravo",
          "Custom",
-         "ReallyWorld"
+         "ReallyWorld",
+         "STX"
       )
       .setVisible(this.boost::getValue);
+   private final SliderSetting stxCap = new SliderSetting("STX Cap", 2.5, 2.0, 2.75, 0.01)
+      .setVisible(() -> this.boost.getValue() && this.mode.is("STX"));
    private final BooleanSetting maxspeed = new BooleanSetting(
          "Angle Speed", false
       )
@@ -99,6 +102,8 @@ public final class ElytraBooster extends Module {
             return new ElytraBooster.BoostValues(1.5F, 1.5F);
          } else if (this.mode.is("Custom")) {
             return this.handleCustomMode(yaw, pitch);
+         } else if (this.mode.is("STX")) {
+            return this.handleStxMode(yaw, pitch);
          } else if (this.mode.is("Bravo")) {
             return new ElytraBooster.BoostValues(1.8F, 1.8F);
          } else {
@@ -123,6 +128,19 @@ public final class ElytraBooster extends Module {
 
          return new ElytraBooster.BoostValues(xzSpeed, ySpeed);
       }
+   }
+
+   // STX mode | Java 21 / Fabric 1.21.4
+   // Defeats STXAntiCheat ElytraCheck boost phase: boostBuf fails on > 2.8 b/tick (and on velocity/look cos < 0.88 after 8 boost ticks).
+   // The rocket tick is v' = 0.5*v + (0.1 + 0.5*m)*look, so |v'| <= 0.5*|v| + 0.1 + 0.5*m: solving for m keeps next tick under the cap.
+   // 0.12 is headroom for the elytra travel step that runs after the rocket. Direction is untouched (always along look), only magnitude is limited.
+   // Caught by: anything that compares against the server-side rocket sim (position vs real 1.5 boost) or a lower absolute cap. Lower "STX Cap" if flagged.
+   private ElytraBooster.BoostValues handleStxMode(float yaw, float pitch) {
+      float target = this.getAiBoost(pitch, yaw, false, false);
+      double speed = this.mc.player.getVelocity().length();
+      float limit = (float)(2.0 * ((double)this.stxCap.getFloatValue() - 0.12 - 0.5 * speed) - 0.2);
+      float boost = Math.max(1.5F, Math.min(target, limit));
+      return new ElytraBooster.BoostValues(boost, boost);
    }
 
    private ElytraBooster.BoostValues handleReallyWorldMode(float yaw, float pitch) {

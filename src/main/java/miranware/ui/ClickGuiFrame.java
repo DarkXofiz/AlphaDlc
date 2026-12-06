@@ -93,6 +93,13 @@ public class ClickGuiFrame extends Screen implements IMinecraft {
       CursorManager.resetClick();
       int windowWidth = mc.getWindow().getScaledWidth();
       int windowHeight = mc.getWindow().getScaledHeight();
+      if (mc.world == null) {
+         // main menu: the framebuffer is not cleared between frames, so repaint the bg or the slide-in leaves ghost panels
+         MiranMenuScreen.drawBackground(context, windowWidth, windowHeight);
+         context.fill(0, 0, windowWidth, windowHeight, 0x73000000);
+         context.draw(); // flush so the blur snapshot sees the bg
+      }
+
       float guiScale = this.guiScale();
       float centerX = (float)windowWidth / 2.0F;
       float centerY = (float)windowHeight / 2.0F;
@@ -107,7 +114,7 @@ public class ClickGuiFrame extends Screen implements IMinecraft {
       modelView.scale(guiScale, guiScale, 1.0F);
       modelView.translate(-centerX, -centerY, 0.0F);
       int panelCount = Math.max(1, this.panels.size());
-      float spacing = 7.0F;
+      float spacing = 9.0F;
       float sideMargin = 12.0F;
       float panelWidth = (float)Math.floor((double)Math.min(122.0F, ((float)windowWidth - sideMargin * 2.0F - spacing * (float)(panelCount - 1)) / (float)panelCount));
       panelWidth = Math.max(60.0F, panelWidth);

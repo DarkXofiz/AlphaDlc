@@ -102,25 +102,20 @@ public class ModuleComponent extends Component {
          ColorProvider.setAlpha(ColorProvider.getColorText(), (int)(255.0F * alpha)),
          this.enabledAnim.getValue()
       );
-      float highlightProgress = Math.max(this.hoverAnim.getValue(), this.enabledAnim.getValue());
-      int outlineAlpha = (int)((25.0F + 40.0F * highlightProgress) * alpha);
-      int outlineColor = ColorProvider.rgba(255, 255, 255, (float)outlineAlpha);
-      int innerColor = ColorProvider.interpolateColor(
-         ColorProvider.setAlpha(ColorProvider.getColorMain(), (int)(28.0F * alpha)),
-         ColorProvider.setAlpha(ColorProvider.getColorVisualModules(), (int)(22.0F * alpha)),
-         this.enabledAnim.getValue()
-      );
       float currentHeight = 19.0F + (this.height - 19.0F) * this.animation.getValue();
       float visTop = this.panel.getViewTop();
       float visBottom = this.panel.getViewTop() + this.panel.getViewHeight();
       if (!(this.y + currentHeight < visTop) && !(this.y > visBottom)) {
-         DrawUtil.drawRoundBlur(
-            this.x, this.y, this.width, currentHeight - 0.5F, 3.0F, ColorProvider.rgba(200, 200, 200, (float)((int)(255.0F * alpha))), 10.0F
-         );
-         DrawUtil.drawRound(
-            this.x - 1.0F, this.y - 1.0F, this.width + 2.0F, currentHeight + 1.0F, 3.5F, ColorProvider.rgba(48, 66, 122, (float)((int)(55.0F * alpha)))
-         );
-         DrawUtil.drawRound(this.x, this.y, this.width, currentHeight - 0.5F, 3.0F, innerColor);
+         int accent = ColorProvider.getColorVisualModules();
+         float en = this.enabledAnim.getValue();
+         float hv = this.hoverAnim.getValue();
+         float rowH = currentHeight - 0.5F;
+         DrawUtil.drawRound(this.x, this.y, this.width, rowH, 4.0F, ColorProvider.rgba(255, 255, 255, (float)((int)((5.0F + 10.0F * hv) * alpha))));
+         if (en > 0.01F) {
+            DrawUtil.drawRound(this.x, this.y, this.width, rowH, 4.0F, ColorProvider.setAlpha(accent, (int)(46.0F * en * alpha)));
+            DrawUtil.drawRound(this.x, this.y + 3.0F, 2.0F, 13.0F * en, 1.0F, ColorProvider.setAlpha(accent, (int)(255.0F * en * alpha)));
+         }
+
          if (this.binding) {
             DrawUtil.drawText(
                Fonts.SFREGULAR.get(),
@@ -134,34 +129,28 @@ public class ModuleComponent extends Component {
             );
          } else {
             float textY = this.y + 5.75F;
+            DrawUtil.drawText(Fonts.SFREGULAR.get(), this.module.getName(), this.x + 7.0F, textY, textColor, 7.5F);
+            float toggleW = 18.0F;
+            float toggleH = 9.0F;
+            float toggleX = this.x + this.width - toggleW - 5.0F;
+            float toggleY = this.y + (19.0F - toggleH) / 2.0F;
             if (!this.components.isEmpty()) {
-               String icon = "{/}";
-               if (cachedSettingsIconWidth < 0.0F) {
-                  cachedSettingsIconWidth = Fonts.SFREGULAR.get().getWidth(icon, 7.5F);
+               int dotColor = ColorProvider.rgba(255, 255, 255, (float)((int)((70.0F + 80.0F * this.animation.getValue()) * alpha)));
+               float dotsX = toggleX - 12.0F;
+               for (int i = 0; i < 3; i++) {
+                  DrawUtil.drawRound(dotsX + (float)i * 3.2F, this.y + 8.75F, 1.5F, 1.5F, 0.75F, dotColor);
                }
-
-               float iconWidth = cachedSettingsIconWidth;
-               DrawUtil.drawText(
-                  Fonts.SFREGULAR.get(), icon, this.x + 3.0F, textY, ColorProvider.setAlpha(ColorProvider.getColorInactiveText(), (int)(180.0F * alpha)), 7.5F
-               );
-               DrawUtil.drawText(Fonts.SFREGULAR.get(), " " + this.module.getName(), this.x + 3.0F + iconWidth, textY, textColor, 7.5F);
-            } else {
-               DrawUtil.drawText(Fonts.SFREGULAR.get(), this.module.getName(), this.x + 3.0F, textY, textColor, 7.5F);
             }
 
-            float toggleW = 20.0F;
-            float toggleH = 10.0F;
-            float toggleX = this.x + this.width - toggleW - 4.0F;
-            float toggleY = this.y + (19.0F - toggleH) / 2.0F;
             int toggleBgColor = ColorProvider.interpolateColor(
-               ColorProvider.rgba(40, 52, 92, (float)((int)(150.0F * alpha))),
-               ColorProvider.setAlpha(ColorProvider.getColorVisualModules(), (int)(200.0F * alpha)),
-               this.enabledAnim.getValue()
+               ColorProvider.rgba(255, 255, 255, (float)((int)(30.0F * alpha))),
+               ColorProvider.setAlpha(accent, (int)(235.0F * alpha)),
+               en
             );
             DrawUtil.drawRound(toggleX, toggleY, toggleW, toggleH, toggleH / 2.0F, toggleBgColor);
-            float circleSize = toggleH - 2.5F;
-            float circleX = toggleX + 1.25F + (toggleW - circleSize - 2.5F) * this.enabledAnim.getValue();
-            float circleY = toggleY + 1.25F;
+            float circleSize = toggleH - 3.0F;
+            float circleX = toggleX + 1.5F + (toggleW - circleSize - 3.0F) * en;
+            float circleY = toggleY + 1.5F;
             DrawUtil.drawRound(circleX, circleY, circleSize, circleSize, circleSize / 2.0F, ColorProvider.rgba(255, 255, 255, (float)((int)(255.0F * alpha))));
          }
 

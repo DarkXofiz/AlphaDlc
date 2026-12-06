@@ -27,38 +27,11 @@ import miranware.util.render.renderers.DrawUtil;
    moduleCategory = ModuleCategory.RENDER
 )
 public class ShulkerView extends Module {
-   private final BooleanSetting showHover = new BooleanSetting("In Inventory", true);
    private final BooleanSetting showGround = new BooleanSetting("On Ground", true);
    private final SliderSetting scale = new SliderSetting("Scale", 0.75, 0.4, 1.5, 0.05);
    private static final int CELL = 18;
    private static final int COLS = 9;
    private static final float PAD = 3.0F;
-
-   @Subscribe
-   private void onHandledScreen(EventHandledScreen e) {
-      if (this.showHover.getValue()) {
-         Slot slot = e.getSlotHover();
-         if (slot != null && slot.hasStack()) {
-            List<ItemStack> contents = this.getContents(slot.getStack());
-            if (!contents.isEmpty()) {
-               float sc = this.scale.getFloatValue();
-               float w = 168.0F * sc;
-               float h = ((float)(this.rows(contents.size()) * 18) + 6.0F) * sc;
-               float x = (float)(e.getMouseX() + 8);
-               float y = (float)(e.getMouseY() + 8);
-               if (x + w > (float)this.mc.getWindow().getScaledWidth()) {
-                  x = (float)e.getMouseX() - w - 8.0F;
-               }
-
-               if (y + h > (float)this.mc.getWindow().getScaledHeight()) {
-                  y = (float)e.getMouseY() - h - 8.0F;
-               }
-
-               this.draw(e.getDrawContext(), contents, x, y, sc);
-            }
-         }
-      }
-   }
 
    @Subscribe
    private void onHud(EventHUD e) {

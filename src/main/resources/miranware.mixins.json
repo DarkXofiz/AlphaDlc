@@ -25,6 +25,7 @@
     "ClientPlayerInteractionManagerMixin",
     "ClientPlayNetworkHandlerMixin",
     "EntityHitBoxMixin",
+    "ElytraEntityModelMixin",
     "EntityRendererMixin",
     "FireworkRocketEntityMixin",
     "FogMixin",
