@@ -90,6 +90,108 @@ public final class ElytraBooster extends Module {
       this.pitch05, this.pitch510, this.pitch1015, this.pitch1520, this.pitch2025, this.pitch2530, this.pitch3035, this.pitch3540, this.pitch4045
    };
 
+   private final BooleanSetting antiCheat = new BooleanSetting("Anti Cheat", false);
+   private final ModeSetting antiCheatMode = new ModeSetting(
+         "Anti Cheat Mode",
+         "Cap + Ramp",
+         "Cap",
+         "Ramp",
+         "Cap + Ramp",
+         "Vulkan",
+         "Matrix"
+      )
+      .setVisible(this.antiCheat::getValue);
+   private final SliderSetting antiCheatCap = new SliderSetting("Max Speed", 2.5, 2.0, 2.75, 0.01)
+      .setVisible(() -> this.antiCheat.getValue() && this.acCustomCap());
+   private final SliderSetting antiCheatStep = new SliderSetting("Ramp Step", 0.1, 0.02, 0.5, 0.01)
+      .setVisible(() -> this.antiCheat.getValue() && this.acCustomRamp());
+   private final SliderSetting antiCheatReset = new SliderSetting("Ramp Reset (ticks)", 60.0, 10.0, 200.0, 5.0)
+      .setVisible(() -> this.antiCheat.getValue() && this.acCustomRamp());
+   private float lastBoost = 1.5F;
+   private long lastBoostTick = Long.MIN_VALUE;
+
+   @Override
+   public void onDisable() {
+      this.resetAntiCheat();
+      super.onDisable();
+   }
+
+   private void resetAntiCheat() {
+      this.lastBoost = 1.5F;
+      this.lastBoostTick = Long.MIN_VALUE;
+   }
+
+   private boolean acCustomCap() {
+      return this.antiCheatMode.is("Cap") || this.antiCheatMode.is("Cap + Ramp");
+   }
+
+   private boolean acCustomRamp() {
+      return this.antiCheatMode.is("Ramp") || this.antiCheatMode.is("Cap + Ramp");
+   }
+
+   private boolean acUsesCap() {
+      return !this.antiCheatMode.is("Ramp");
+   }
+
+   private boolean acUsesRamp() {
+      return !this.antiCheatMode.is("Cap");
+   }
+
+   // Vulkan / Matrix are presets (cap + ramp) with fixed starting values, not tested against the real plugins.
+   private float acCap() {
+      if (this.antiCheatMode.is("Vulkan")) {
+         return 2.2F;
+      } else {
+         return this.antiCheatMode.is("Matrix") ? 2.35F : this.antiCheatCap.getFloatValue();
+      }
+   }
+
+   private float acStep() {
+      if (this.antiCheatMode.is("Vulkan")) {
+         return 0.06F;
+      } else {
+         return this.antiCheatMode.is("Matrix") ? 0.08F : this.antiCheatStep.getFloatValue();
+      }
+   }
+
+   private long acResetTicks() {
+      if (this.antiCheatMode.is("Vulkan")) {
+         return 40L;
+      } else {
+         return this.antiCheatMode.is("Matrix") ? 50L : (long)this.antiCheatReset.getIntValue();
+      }
+   }
+
+   // Anti Cheat | post-processes the final rocket speed, vanilla rocket is v' = 0.5*v + (0.1 + 0.5*m)*look.
+   // Cap : keeps the next-tick speed under "Max Speed" (same limit as STX mode, works on top of any Boost Mode).
+   // Ramp: a rocket may only exceed the previous one by "Ramp Step", so speed climbs smoothly instead of jumping; resets after "Ramp Reset" idle ticks.
+   // Direction is never touched, only the magnitude. These are heuristics, lower Max Speed / Ramp Step if a server still flags.
+   private float applyAntiCheat(float desired) {
+      if (this.antiCheat.getValue() && this.mc.player != null && this.mc.world != null) {
+         float result = Math.max(1.5F, desired);
+         long now = this.mc.world.getTime();
+         if (this.acUsesCap()) {
+            double speed = this.mc.player.getVelocity().length();
+            float limit = (float)(2.0 * ((double)this.acCap() - 0.12 - 0.5 * speed) - 0.2);
+            result = Math.max(1.5F, Math.min(result, limit));
+         }
+
+         if (this.acUsesRamp()) {
+            if (this.lastBoostTick == Long.MIN_VALUE || now - this.lastBoostTick > this.acResetTicks() || now < this.lastBoostTick) {
+               this.lastBoost = 1.5F;
+            }
+
+            result = Math.max(1.5F, Math.min(result, this.lastBoost + this.acStep()));
+         }
+
+         this.lastBoost = result;
+         this.lastBoostTick = now;
+         return result;
+      } else {
+         return desired;
+      }
+   }
+
    public ElytraBooster.BoostValues computeBoost(float yaw, float pitch) {
       if (this.boost.getValue() && this.mc.player != null) {
          KillAura aura = Instance.get(KillAura.class);
@@ -298,7 +400,7 @@ public final class ElytraBooster extends Module {
          }
 
          ElytraBooster.BoostValues values = this.computeBoost(yaw, pitch);
-         event.setSpeed(Math.max(values.speedXZ(), values.speedY()));
+         event.setSpeed(this.applyAntiCheat(Math.max(values.speedXZ(), values.speedY())));
       }
    }
 
